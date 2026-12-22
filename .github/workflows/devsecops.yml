@@ -1,0 +1,93 @@
+name: DevSecOps pipeline
+on:
+  push: {branches: [main]}
+  pull_request:
+  workflow_dispatch:
+
+permissions: {contents: read}
+
+env:
+  SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+jobs:
+  test-and-sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r src/portal/requirements.txt -r src/audit/requirements.txt pytest pytest-cov bandit pip-audit
+      - name: Unit tests
+        run: pytest src/tests --cov=src --cov-report=xml
+      - name: Bandit (gate - medium or higher fails)
+        run: bandit -r src scripts -x src/tests -ll
+      - name: Known vulnerabilities in packages (gate)
+        run: |
+          pip-audit -r src/portal/requirements.txt
+          pip-audit -r src/audit/requirements.txt
+      - name: Memory safety lab (hardened program must refuse bad input)
+        run: make -C src/binlab vulnerable hardened && python src/binlab/check.py --local
+      - name: SonarQube Cloud
+        if: ${{ env.SONAR_TOKEN != '' }}
+        uses: SonarSource/sonarqube-scan-action@v5
+        with: {args: -Dproject.settings=ci/sonar-project.properties}
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions: {contents: read, security-events: write}
+    strategy:
+      matrix: {language: [python, c-cpp]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+          build-mode: none
+      - uses: github/codeql-action/analyze@v3
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t student-portal:1.0.0 -f docker/portal.Dockerfile . && docker build -t student-audit:1.0.0 -f docker/audit.Dockerfile .
+      - name: Settings in Dockerfiles, Kubernetes and Terraform (report)
+        run: |
+          mkdir -p out
+          docker run --rm -v "$PWD:/w" -w /w aquasec/trivy:latest config --severity HIGH,CRITICAL . | tee out/trivy-config.txt
+      - name: Images (gate - fixable critical problems fail)
+        run: |
+          for image in student-portal student-audit; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image \
+              --severity CRITICAL --ignore-unfixed --exit-code 1 $image:1.0.0 | tee out/trivy-$image.txt
+          done
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: trivy-reports, path: out}
+
+  dast:
+    needs: [test-and-sast, trivy]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the whole system
+        run: python3 scripts/init_env.py && docker compose up -d --build portal audit && timeout 180 sh -c 'until curl -ksf https://localhost:8443/healthz; do sleep 3; done'
+      - name: Security checks (gate)
+        run: pip install requests && python3 scripts/live_checks.py
+      - name: OWASP ZAP baseline (gate - rules in ci/zap-rules.tsv)
+        run: |
+          mkdir -p out && chmod 777 out && cp ci/zap-rules.tsv out/
+          docker run --rm --network host -v "$PWD/out:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t https://localhost:8443 -c zap-rules.tsv -r zap-report.html -I
+      - name: Logs if something failed
+        if: failure()
+        run: docker compose logs --tail 100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dast-reports
+          path: |
+            out
+            reports/live_security_checks.md

@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal
+  namespace: {{ .Release.Namespace }}
+  labels: {app: portal}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: portal}}
+  template:
+    metadata:
+      labels: {app: portal}
+    spec:
+      serviceAccountName: portal
+      automountServiceAccountToken: true
+      enableServiceLinks: false   # do not inject addresses of other services
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: portal
+          image: {{ .Values.portalImage }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: CA_FILE, value: /certs/ca.crt}
+            - {name: REQUESTS_CA_BUNDLE, value: /certs/ca.crt}
+            - {name: TLS_CERT_FILE, value: /certs/portal/tls.crt}
+            - {name: TLS_KEY_FILE, value: /certs/portal/tls.key}
+            - {name: OIDC_INTERNAL_URL, value: https://keycloak:8444/realms/portal}
+            - {name: OIDC_ISSUER, value: https://localhost:8444/realms/portal}
+            - {name: OIDC_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: portal-secrets, key: OIDC_CLIENT_SECRET}}}
+            - {name: REDIS_HOST, value: redis}
+            - {name: REDIS_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: REDIS_PASSWORD}}}
+            - {name: DB_HOST, value: postgres}
+            - {name: DB_USER, value: portal_app}
+            - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: PORTAL_DB_PASSWORD}}}
+            - {name: VAULT_ADDR, value: {{ .Values.vaultAddr | quote }}}
+            - {name: KAFKA_BOOTSTRAP, value: "kafka:9092"}
+            - {name: KAFKA_CERT_FILE, value: /certs/portal/tls.crt}
+            - {name: KAFKA_KEY_FILE, value: /certs/portal/tls.key}
+            - {name: DATA_KEYS, valueFrom: {secretKeyRef: {name: portal-secrets, key: DATA_KEYS}}}
+            - {name: WORKER_TMP_DIR, value: /tmp}
+          volumeMounts:
+            - {name: certs, mountPath: /certs}
+            - {name: tmp, mountPath: /tmp}
+          ports: [{containerPort: 8443}]
+          readinessProbe: {httpGet: {path: /readyz, port: 8443, scheme: HTTPS}, periodSeconds: 10, timeoutSeconds: 5, failureThreshold: 30}
+          livenessProbe: {httpGet: {path: /healthz, port: 8443, scheme: HTTPS}, periodSeconds: 20, initialDelaySeconds: 20}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: "1", memory: 384Mi}
+      volumes:
+        - name: certs
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: tls-portal
+                  items:
+                    - {key: ca.crt, path: ca.crt}
+                    - {key: tls.crt, path: portal/tls.crt}
+                    - {key: tls.key, path: portal/tls.key}
+                    - {key: keystore.pem, path: portal/keystore.pem}
+        - {name: tmp, emptyDir: {sizeLimit: 32Mi}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: portal, namespace: {{ .Release.Namespace }}}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata: {name: portal, namespace: {{ .Release.Namespace }}, labels: {app: portal}}
+spec:
+  selector: {app: portal}
+  ports: [{name: main, port: 8443, targetPort: 8443}]

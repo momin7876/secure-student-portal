@@ -1,0 +1,20 @@
+groups:
+  - name: security
+    rules:
+      - alert: ManyDeniedRequests
+        expr: sum(increase(portal_security_events_total{outcome="denied"}[5m])) > 10
+        labels: {severity: high, attack: T1110}
+        annotations: {summary: "More than 10 refused requests in 5 minutes (possible guessing)"}
+      - alert: HighSeverityAuditEvent
+        expr: sum(increase(audit_events_total{severity="high"}[5m])) > 0
+        labels: {severity: high}
+        annotations: {summary: "A rule or the AI model marked an event as high"}
+      - alert: ServiceDown
+        expr: up == 0
+        for: 30s
+        labels: {severity: high, attack: T1499}
+        annotations: {summary: "{{ $labels.job }} is not reachable"}
+      - alert: InvalidAuditEvents
+        expr: increase(audit_events_rejected_total[5m]) > 0
+        labels: {severity: medium}
+        annotations: {summary: "Badly formed messages in Kafka (possible tampering)"}

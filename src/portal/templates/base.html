@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Student Records{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body>
+<header><a class="brand" href="/">Student Records Portal</a>
+{% if user %}<nav>
+{% if 'admin' in user.roles %}<a href="/security">Security events</a>{% endif %}
+{% if 'admin' not in user.roles %}<a href="/records">Records</a>{% endif %}
+<span>{{ user.username }} ({{ user.roles|join(', ') }})</span>
+<form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button>Log out</button></form>
+</nav>{% endif %}</header>
+<main>{% block body %}{% endblock %}</main>
+</body></html>

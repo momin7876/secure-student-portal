@@ -1,0 +1,6 @@
+apiVersion: v2
+name: student-portal
+description: Secure Student Records Portal (CYC386 lab project)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

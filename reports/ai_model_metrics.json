@@ -1,0 +1,21 @@
+{
+  "data": "synthetic",
+  "algorithm": "IsolationForest",
+  "features": [
+    "events",
+    "denied",
+    "distinct_records",
+    "grade_changes",
+    "distinct_ips"
+  ],
+  "train_windows": 5000,
+  "test_normal": 1000,
+  "test_attack": 100,
+  "true_negative": 995,
+  "false_positive": 5,
+  "false_negative": 2,
+  "true_positive": 98,
+  "precision": 0.951,
+  "recall": 0.98,
+  "note": "Synthetic attacks are clearly separated from normal use, so these numbers would be lower on real traffic."
+}

@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka
+  namespace: {{ .Release.Namespace }}
+  labels: {app: kafka}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: kafka}}
+  template:
+    metadata:
+      labels: {app: kafka}
+    spec:
+      serviceAccountName: kafka
+      automountServiceAccountToken: false
+      enableServiceLinks: false   # do not inject addresses of other services
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kafka
+          image: {{ .Values.kafkaImage }}
+          imagePullPolicy: IfNotPresent
+          command: [bash, /config/kafka-start.sh]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: KAFKA_HEAP_OPTS, value: -Xms256m -Xmx384m}
+          volumeMounts:
+            - {name: certs, mountPath: /certs}
+            - {name: config, mountPath: /config}
+            - {name: data, mountPath: /var/lib/kafka/data}
+            - {name: tmp, mountPath: /tmp}
+          ports: [{containerPort: 9092}]
+          readinessProbe: {tcpSocket: {port: 9092}, periodSeconds: 5, initialDelaySeconds: 10, failureThreshold: 40}
+          resources:
+            requests: {cpu: 50m, memory: 512Mi}
+            limits: {cpu: "1", memory: 768Mi}
+      volumes:
+        - name: certs
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: tls-kafka
+                  items:
+                    - {key: ca.crt, path: ca.crt}
+                    - {key: tls.crt, path: kafka/tls.crt}
+                    - {key: tls.key, path: kafka/tls.key}
+                    - {key: keystore.pem, path: kafka/keystore.pem}
+        - {name: config, configMap: {name: portal-config, defaultMode: 0555}}
+        - {name: data, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: kafka, namespace: {{ .Release.Namespace }}}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata: {name: kafka, namespace: {{ .Release.Namespace }}, labels: {app: kafka}}
+spec:
+  selector: {app: kafka}
+  ports: [{name: main, port: 9092, targetPort: 9092}]

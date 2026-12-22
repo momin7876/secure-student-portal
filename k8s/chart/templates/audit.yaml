@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit
+  namespace: {{ .Release.Namespace }}
+  labels: {app: audit}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: audit}}
+  template:
+    metadata:
+      labels: {app: audit}
+    spec:
+      serviceAccountName: audit
+      automountServiceAccountToken: false
+      enableServiceLinks: false   # do not inject addresses of other services
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: audit
+          image: {{ .Values.auditImage }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: CA_FILE, value: /certs/ca.crt}
+            - {name: DB_HOST, value: postgres}
+            - {name: DB_USER, value: audit_writer}
+            - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: AUDIT_DB_PASSWORD}}}
+            - {name: KAFKA_BOOTSTRAP, value: "kafka:9092"}
+            - {name: KAFKA_CERT_FILE, value: /certs/audit/tls.crt}
+            - {name: KAFKA_KEY_FILE, value: /certs/audit/tls.key}
+            - {name: QRADAR_HOST, value: {{ .Values.qradarHost | quote }}}
+          volumeMounts:
+            - {name: certs, mountPath: /certs}
+            - {name: tmp, mountPath: /tmp}
+          ports: [{containerPort: 9465}]
+          readinessProbe: {tcpSocket: {port: 9465}, periodSeconds: 5, initialDelaySeconds: 0, failureThreshold: 40}
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {cpu: "1", memory: 512Mi}
+      volumes:
+        - name: certs
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: tls-audit
+                  items:
+                    - {key: ca.crt, path: ca.crt}
+                    - {key: tls.crt, path: audit/tls.crt}
+                    - {key: tls.key, path: audit/tls.key}
+                    - {key: keystore.pem, path: audit/keystore.pem}
+        - {name: tmp, emptyDir: {sizeLimit: 32Mi}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: audit, namespace: {{ .Release.Namespace }}}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata: {name: audit, namespace: {{ .Release.Namespace }}, labels: {app: audit}}
+spec:
+  selector: {app: audit}
+  ports: [{name: main, port: 9465, targetPort: 9465}]

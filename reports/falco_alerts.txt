@@ -1,0 +1,19 @@
+﻿
+{"hostname":"ssdd","output":"22:34:26.419351386: Critical Shell opened in container (user=<NA> 
+pod=portal-5b46b96bc9-bjgwg command=sh) container_id=3a23af6d4ee1 container_name=portal 
+container_image_repository=docker.io/library/student-portal container_image_tag=1.0.0 
+k8s_pod_name=portal-5b46b96bc9-bjgwg k8s_ns_name=portal","output_fields":{"container.id":"3a23af6d4ee1","container.imag
+e.repository":"docker.io/library/student-portal","container.image.tag":"1.0.0","container.name":"portal","evt.time":179
+7978866419351386,"k8s.ns.name":"portal","k8s.pod.name":"portal-5b46b96bc9-bjgwg","proc.cmdline":"sh","user.name":"<NA>"
+},"priority":"Critical","rule":"Shell in portal 
+namespace","source":"syscall","tags":["T1059","T1609"],"time":"2026-12-22T22:34:26.419351386Z"}
+{"hostname":"ssdd","output":"22:35:09.848323937: Critical Private key read (file=/certs/portal/tls.key 
+pod=portal-5b46b96bc9-bjgwg command=cat /certs/portal/tls.key) container_id=3a23af6d4ee1 container_name=portal 
+container_image_repository=docker.io/library/student-portal container_image_tag=1.0.0 
+k8s_pod_name=portal-5b46b96bc9-bjgwg k8s_ns_name=portal","output_fields":{"container.id":"3a23af6d4ee1","container.imag
+e.repository":"docker.io/library/student-portal","container.image.tag":"1.0.0","container.name":"portal","evt.time":179
+7978909848323937,"fd.name":"/certs/portal/tls.key","k8s.ns.name":"portal","k8s.pod.name":"portal-5b46b96bc9-bjgwg","pro
+c.cmdline":"cat /certs/portal/tls.key"},"priority":"Critical","rule":"Certificate key read by unexpected 
+program","source":"syscall","tags":["T1552"],"time":"2026-12-22T22:35:09.848323937Z"}
+
+

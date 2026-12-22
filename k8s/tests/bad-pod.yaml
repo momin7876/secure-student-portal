@@ -1,0 +1,7 @@
+# Demo: Kyverno must refuse this pod.   kubectl apply -f k8s/tests/bad-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata: {name: bad-pod, namespace: policy-demo}
+spec:
+  containers:
+    - {name: web, image: "nginx:latest", securityContext: {privileged: true, runAsUser: 0}}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}
+<h1>Student Records Portal</h1>
+<p>View and manage course grades.</p>
+{% if user %}<p><a class="button" href="{{ '/security' if 'admin' in user.roles else '/records' }}">Continue</a></p>
+{% else %}<p><a class="button" href="/login">Log in</a></p>{% endif %}
+{% endblock %}

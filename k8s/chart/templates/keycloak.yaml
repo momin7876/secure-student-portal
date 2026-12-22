@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: {{ .Release.Namespace }}
+  labels: {app: keycloak}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: keycloak}}
+  template:
+    metadata:
+      labels: {app: keycloak}
+    spec:
+      serviceAccountName: keycloak
+      automountServiceAccountToken: false
+      enableServiceLinks: false   # do not inject addresses of other services
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: keycloak
+          image: {{ .Values.keycloakImage }}
+          imagePullPolicy: IfNotPresent
+          args: [start, --import-realm]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin}
+            - {name: KC_BOOTSTRAP_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: KEYCLOAK_ADMIN_PASSWORD}}}
+            - {name: KC_HOSTNAME, value: https://localhost:8444}
+            - {name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: "true"}
+            - {name: KC_HTTP_ENABLED, value: "false"}
+            - {name: KC_HTTPS_PORT, value: "8444"}
+            - {name: KC_HTTPS_CERTIFICATE_FILE, value: /certs/keycloak/tls.crt}
+            - {name: KC_HTTPS_CERTIFICATE_KEY_FILE, value: /certs/keycloak/tls.key}
+            - {name: KC_HTTPS_PROTOCOLS, value: TLSv1.3}
+            - {name: KC_DB, value: dev-file}
+            - {name: OIDC_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: portal-secrets, key: OIDC_CLIENT_SECRET}}}
+            - {name: STUDENT1_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: STUDENT1_PASSWORD}}}
+            - {name: STUDENT2_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: STUDENT2_PASSWORD}}}
+            - {name: FACULTY1_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: FACULTY1_PASSWORD}}}
+            - {name: ADMIN1_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: ADMIN1_PASSWORD}}}
+          volumeMounts:
+            - {name: certs, mountPath: /certs}
+            - {name: config, mountPath: /opt/keycloak/data/import/realm.json, subPath: realm.json}
+          ports: [{containerPort: 8444}]
+          readinessProbe: {tcpSocket: {port: 8444}, periodSeconds: 5, initialDelaySeconds: 20, failureThreshold: 60}
+          resources:
+            requests: {cpu: 50m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+      volumes:
+        - name: certs
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: tls-keycloak
+                  items:
+                    - {key: ca.crt, path: ca.crt}
+                    - {key: tls.crt, path: keycloak/tls.crt}
+                    - {key: tls.key, path: keycloak/tls.key}
+                    - {key: keystore.pem, path: keycloak/keystore.pem}
+        - {name: config, configMap: {name: portal-config, defaultMode: 0555}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: keycloak, namespace: {{ .Release.Namespace }}}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata: {name: keycloak, namespace: {{ .Release.Namespace }}, labels: {app: keycloak}}
+spec:
+  selector: {app: keycloak}
+  ports: [{name: main, port: 8444, targetPort: 8444}]

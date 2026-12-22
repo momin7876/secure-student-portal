@@ -1,0 +1,51 @@
+# Runs once per install or upgrade: creates the topic and the access rules.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-init-{{ .Release.Revision }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  backoffLimit: 20
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: {app: kafka-init}
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kafka-init
+          image: {{ .Values.kafkaImage }}
+          command: [bash, /config/kafka-init.sh]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: KAFKA_HEAP_OPTS, value: -Xmx128m}
+          volumeMounts:
+            - {name: certs, mountPath: /certs}
+            - {name: config, mountPath: /config}
+            - {name: tmp, mountPath: /tmp}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: "1", memory: 384Mi}
+      volumes:
+        - name: certs
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: tls-kafka
+                  items:
+                    - {key: ca.crt, path: ca.crt}
+                    - {key: keystore.pem, path: kafka/keystore.pem}
+        - {name: config, configMap: {name: portal-config, defaultMode: 0555}}
+        - {name: tmp, emptyDir: {}}

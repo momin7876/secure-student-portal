@@ -1,0 +1,38 @@
+# Policy-as-Code with Kyverno: Kubernetes refuses pods that break these rules.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: pod-security-rules
+  annotations: {policies.kyverno.io/title: Portal pod rules (CIS Kubernetes 5.2)}
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: no-root
+      match: &where {any: [{resources: {kinds: [Pod], namespaces: [portal, policy-demo]}}]}
+      validate:
+        message: "Containers must not run as root (set runAsNonRoot: true)."
+        pattern: {spec: {securityContext: {runAsNonRoot: true}, containers: [{=(securityContext): {=(runAsNonRoot): true, =(runAsUser): ">0"}}]}}
+    - name: no-privilege-escalation
+      match: *where
+      validate:
+        message: "Set allowPrivilegeEscalation: false and drop ALL capabilities."
+        pattern: {spec: {containers: [{securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}}]}}
+    - name: fixed-image-version
+      match: *where
+      validate:
+        message: "Use an image with a version. 'latest' is not allowed."
+        pattern: {spec: {containers: [{image: "*:* & !*:latest"}]}}
+    - name: limits-required
+      match: *where
+      validate:
+        message: "CPU and memory limits are required."
+        pattern: {spec: {containers: [{resources: {limits: {cpu: "?*", memory: "?*"}}}]}}
+    - name: read-only-filesystem
+      match: *where
+      # Kafka and Keycloak write to their own folders at start, so they are an
+      # accepted exception. It is listed in docs/04-framework-mapping.md.
+      exclude: {any: [{resources: {selector: {matchExpressions: [{key: app, operator: In, values: [kafka, kafka-init, keycloak]}]}}}]}
+      validate:
+        message: "The root filesystem must be read-only."
+        pattern: {spec: {containers: [{securityContext: {readOnlyRootFilesystem: true}}]}}

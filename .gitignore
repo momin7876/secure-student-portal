@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+.terraform/
+*.tfstate*
+*.pem
+*.key
+*.joblib
+src/binlab/vulnerable
+src/binlab/vulnerable_asan
+src/binlab/hardened

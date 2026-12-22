@@ -1,0 +1,13 @@
+# Passwords are NOT here. Terraform creates them as Kubernetes secrets.
+portalImage: student-portal:1.0.0
+auditImage: student-audit:1.0.0
+postgresImage: postgres:16-alpine
+redisImage: redis:7-alpine
+kafkaImage: apache/kafka:3.9.0
+keycloakImage: quay.io/keycloak/keycloak:26.0.7
+
+# "" = fixed database password. Set to http://vault.vault.svc:8200 after
+# iac/02-vault is applied: the portal then gets 1-hour database users from Vault.
+vaultAddr: ""
+# Address of a QRadar server, or "" for none.
+qradarHost: ""

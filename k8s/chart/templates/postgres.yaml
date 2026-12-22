@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: {{ .Release.Namespace }}
+  labels: {app: postgres}
+spec:
+  replicas: 1
+  serviceName: postgres
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      serviceAccountName: postgres
+      automountServiceAccountToken: false
+      enableServiceLinks: false   # do not inject addresses of other services
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          image: {{ .Values.postgresImage }}
+          imagePullPolicy: IfNotPresent
+          args: [postgres, -c, ssl=on, -c, ssl_min_protocol_version=TLSv1.3, -c, ssl_cert_file=/certs/postgres/tls.crt, -c, ssl_key_file=/certs/postgres/tls.key]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: POSTGRES_DB, value: portal}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: POSTGRES_PASSWORD}}}
+            - {name: PORTAL_DB_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: PORTAL_DB_PASSWORD}}}
+            - {name: AUDIT_DB_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: AUDIT_DB_PASSWORD}}}
+            - {name: VAULT_DB_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: VAULT_DB_PASSWORD}}}
+          volumeMounts:
+            - {name: certs, mountPath: /certs}
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: run, mountPath: /var/run/postgresql}
+            - {name: tmp, mountPath: /tmp}
+            - {name: config, mountPath: /docker-entrypoint-initdb.d/init.sh, subPath: init.sh}
+          ports: [{containerPort: 5432}]
+          readinessProbe: {exec: {command: [pg_isready, -h, 127.0.0.1, -U, postgres, -d, portal]}, periodSeconds: 5, failureThreshold: 30}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: "1", memory: 256Mi}
+      volumes:
+        - name: certs
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: tls-postgres
+                  items:
+                    - {key: ca.crt, path: ca.crt}
+                    - {key: tls.crt, path: postgres/tls.crt}
+                    - {key: tls.key, path: postgres/tls.key}
+                    - {key: keystore.pem, path: postgres/keystore.pem}
+        - {name: run, emptyDir: {}}
+        - {name: config, configMap: {name: portal-config, defaultMode: 0555}}
+        - {name: tmp, emptyDir: {}}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: postgres, namespace: {{ .Release.Namespace }}}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, namespace: {{ .Release.Namespace }}, labels: {app: postgres}}
+spec:
+  selector: {app: postgres}
+  ports: [{name: main, port: 5432, targetPort: 5432}]

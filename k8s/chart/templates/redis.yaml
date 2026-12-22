@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: {{ .Release.Namespace }}
+  labels: {app: redis}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: redis}}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      serviceAccountName: redis
+      automountServiceAccountToken: false
+      enableServiceLinks: false   # do not inject addresses of other services
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: redis
+          image: {{ .Values.redisImage }}
+          imagePullPolicy: IfNotPresent
+          command: [sh, -c]
+          args:
+            - >-
+              echo "requirepass $REDIS_PASSWORD" | exec redis-server --port 0 --tls-port 6379
+              --tls-cert-file /certs/redis/tls.crt --tls-key-file /certs/redis/tls.key
+              --tls-ca-cert-file /certs/ca.crt --tls-auth-clients no --tls-protocols TLSv1.3
+              --save "" --appendonly no --maxmemory 64mb --maxmemory-policy volatile-ttl -
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: REDIS_PASSWORD, valueFrom: {secretKeyRef: {name: portal-secrets, key: REDIS_PASSWORD}}}
+          volumeMounts:
+            - {name: certs, mountPath: /certs}
+            - {name: data, mountPath: /data}
+          ports: [{containerPort: 6379}]
+          readinessProbe: {tcpSocket: {port: 6379}, periodSeconds: 5, initialDelaySeconds: 0, failureThreshold: 40}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: "1", memory: 128Mi}
+      volumes:
+        - name: certs
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: tls-redis
+                  items:
+                    - {key: ca.crt, path: ca.crt}
+                    - {key: tls.crt, path: redis/tls.crt}
+                    - {key: tls.key, path: redis/tls.key}
+                    - {key: keystore.pem, path: redis/keystore.pem}
+        - {name: data, emptyDir: {}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: redis, namespace: {{ .Release.Namespace }}}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis, namespace: {{ .Release.Namespace }}, labels: {app: redis}}
+spec:
+  selector: {app: redis}
+  ports: [{name: main, port: 6379, targetPort: 6379}]

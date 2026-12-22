@@ -1,0 +1,7 @@
+*
+!src
+src/tests
+**/__pycache__
+src/binlab/vulnerable
+src/binlab/vulnerable_asan
+src/binlab/hardened

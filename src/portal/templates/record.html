@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Record {{ row.id }}{% endblock %}{% block body %}
+<h1>{{ row.course }}</h1><p>{{ row.student_name }}, grade <strong>{{ row.grade }}</strong></p>
+{% if can_edit %}<form method="post" class="stack"><input type="hidden" name="csrf_token" value="{{ csrf }}">
+<label>Grade <select name="grade">{% for x in grades %}<option{% if x == row.grade %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+<label>Remarks <textarea name="remarks" maxlength="500" rows="4">{{ row.remarks }}</textarea></label>
+<button>Save</button></form>
+{% else %}<h2>Remarks</h2><p>{{ row.remarks or "None" }}</p>{% endif %}
+<p><a href="/records">Back to records</a></p>{% endblock %}

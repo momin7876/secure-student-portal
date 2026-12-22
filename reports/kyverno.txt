@@ -1,0 +1,20 @@
+Checked with the Kyverno CLI 1.13 before deployment.
+
+== Project pods
+
+Applying 5 policy rule(s) to 7 resource(s)...
+
+pass: 32, fail: 0, warn: 0, error: 0, skip: 0 
+
+== bad-pod.yaml
+
+Applying 5 policy rule(s) to 1 resource(s)...
+policy pod-security-rules -> resource policy-demo/Pod/bad-pod failed:
+1 - no-root validation error: Containers must not run as root (set runAsNonRoot: true). rule no-root failed at path /spec/containers/0/securityContext/runAsUser/
+2 - no-privilege-escalation validation error: Set allowPrivilegeEscalation: false and drop ALL capabilities. rule no-privilege-escalation failed at path /spec/containers/0/securityContext/allowPrivilegeEscalation/
+3 - fixed-image-version validation error: Use an image with a version. 'latest' is not allowed. rule fixed-image-version failed at path /spec/containers/0/image/
+4 - limits-required validation error: CPU and memory limits are required. rule limits-required failed at path /spec/containers/0/resources/
+5 - read-only-filesystem validation error: The root filesystem must be read-only. rule read-only-filesystem failed at path /spec/containers/0/securityContext/readOnlyRootFilesystem/
+
+
+pass: 0, fail: 5, warn: 0, error: 0, skip: 0 

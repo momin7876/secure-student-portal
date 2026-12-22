@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Records{% endblock %}{% block body %}
+<h1>Records</h1>
+<form method="get" class="row"><input name="q" value="{{ q }}" maxlength="50" aria-label="Search" placeholder="Course or name"><button>Search</button></form>
+<table><thead><tr><th>Student</th><th>Course</th><th>Grade</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.student_name }}</td><td>{{ r.course }}</td><td>{{ r.grade }}</td><td><a href="/records/{{ r.id }}">Open</a></td></tr>
+{% else %}<tr><td colspan="4">No records found.</td></tr>{% endfor %}
+</tbody></table>{% endblock %}

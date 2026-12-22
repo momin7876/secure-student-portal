@@ -1,0 +1,29 @@
+# helm repo add falcosecurity https://falcosecurity.github.io/charts
+# helm install falco falcosecurity/falco -n falco --create-namespace -f monitor/falco/values.yaml
+driver: {kind: modern_ebpf}
+tty: true            # show alerts immediately in: kubectl logs -n falco -l app.kubernetes.io/name=falco -f
+falco: {json_output: true}
+# To forward alerts to QRadar: set enabled to true and syslog.host to its address.
+falcosidekick:
+  enabled: false
+  config: {syslog: {host: "", port: 514, protocol: tcp, format: json}}
+customRules:
+  portal-rules.yaml: |-
+    - rule: Shell in portal namespace
+      desc: Nobody should open a shell in these containers (MITRE T1059, T1609)
+      condition: >
+        evt.type in (execve, execveat) and container.id != host
+        and k8s.ns.name = "portal" and proc.name in (sh, bash, dash, ash)
+        and proc.tty != 0
+      output: Shell opened in container (user=%user.name pod=%k8s.pod.name command=%proc.cmdline)
+      priority: CRITICAL
+      tags: [T1059, T1609]
+    - rule: Certificate key read by unexpected program
+      desc: Only the service itself may read its private key (MITRE T1552)
+      condition: >
+        evt.type in (open, openat, openat2) and evt.is_open_read = true
+        and k8s.ns.name = "portal" and fd.name startswith /certs and fd.name endswith .key
+        and proc.name in (cat, cp, less, more, head, tail, base64, sh, bash)
+      output: Private key read (file=%fd.name pod=%k8s.pod.name command=%proc.cmdline)
+      priority: CRITICAL
+      tags: [T1552]

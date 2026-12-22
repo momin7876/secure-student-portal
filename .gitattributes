@@ -1,0 +1,4 @@
+# Shell scripts must keep Linux line endings, or they fail inside containers on Windows.
+* text=auto eol=lf
+*.zip binary
+*.png binary

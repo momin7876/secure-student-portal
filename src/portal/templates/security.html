@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Security events{% endblock %}{% block body %}
+<h1>Security events</h1>
+<table><thead><tr><th>Time (UTC)</th><th>Event</th><th>User</th><th>Address</th><th>Severity</th><th>Reason</th></tr></thead><tbody>
+{% for r in rows %}<tr class="{{ r.severity }}"><td>{{ r.at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ r.event_type }}</td><td>{{ r.username }}</td><td>{{ r.source_ip }}</td><td>{{ r.severity }}</td><td>{{ r.reason }}</td></tr>
+{% else %}<tr><td colspan="6">No events yet.</td></tr>{% endfor %}
+</tbody></table>{% endblock %}
