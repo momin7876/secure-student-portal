@@ -51,7 +51,8 @@ def login(user):
     """The same steps a browser does: portal -> Keycloak form -> portal."""
     s = new()
     page = s.get(WEB + "/login")
-    form = re.search(r'<form[^>]*id="kc-form-login"[^>]*action="([^"]+)"', page.text)
+    tag = next((t for t in re.findall(r"<form[^>]*>", page.text) if 'id="kc-form-login"' in t), "")
+    form = re.search(r'action="([^"]+)"', tag)
     if not form:
         sys.exit(f"Login page not found (HTTP {page.status_code}). Wait one minute and try again.")
     done = s.post(html.unescape(form.group(1)),

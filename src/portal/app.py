@@ -100,7 +100,7 @@ def create_app(cfg=None):
         """Students may open only their own record (stops IDOR)."""
         row = database.get_record(record_id)
         if row is None:
-            abort(404)
+            return abort(404)
         if "faculty" not in g.user["roles"] and row["student_username"] != g.user["username"]:
             record("access", "denied", f"record {record_id} belongs to someone else")
             abort(403)

@@ -44,8 +44,8 @@ spec:
           ports: [{containerPort: 9465}]
           readinessProbe: {tcpSocket: {port: 9465}, periodSeconds: 5, initialDelaySeconds: 0, failureThreshold: 40}
           resources:
-            requests: {cpu: 50m, memory: 192Mi}
-            limits: {cpu: "1", memory: 512Mi}
+            requests: {cpu: 50m, memory: 192Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 512Mi}
       volumes:
         - name: certs
           projected:

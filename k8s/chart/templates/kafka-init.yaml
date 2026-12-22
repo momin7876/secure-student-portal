@@ -35,8 +35,8 @@ spec:
             - {name: config, mountPath: /config}
             - {name: tmp, mountPath: /tmp}
           resources:
-            requests: {cpu: 50m, memory: 128Mi}
-            limits: {cpu: "1", memory: 384Mi}
+            requests: {cpu: 50m, memory: 128Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: "1", memory: 384Mi, ephemeral-storage: 512Mi}
       volumes:
         - name: certs
           projected:
