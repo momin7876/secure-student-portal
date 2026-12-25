@@ -1,6 +1,6 @@
 # Live security checks
 
-Run at 2026-12-23 04:16 UTC against https://localhost:8443. **17 of 17 passed.**
+Run at 2026-12-25 00:12 UTC against https://localhost:8443. **17 of 17 passed.**
 
 | Attack or action | Expected defence | Result | Seen |
 |---|---|---|---|
@@ -20,4 +20,4 @@ Run at 2026-12-23 04:16 UTC against https://localhost:8443. **17 of 17 passed.**
 | Faculty edits a record (normal use) | Saved | PASS | 200 |
 | Admin changes a grade | Separation of duties, 403 | PASS | 403 |
 | Reuse a stolen cookie after logout | Session deleted on server, redirect to login | PASS | 302 |
-| Flood the API | Rate limit, 429 | PASS | 429 after 121 requests |
+| Flood the API | Rate limit, 429 | PASS | 429 after 116 requests |

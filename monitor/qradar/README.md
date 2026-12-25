@@ -1,6 +1,16 @@
 # IBM QRadar
 
-Status: the log format and sender are built and unit tested. The rules below have **not** been run on a QRadar server unless you do so and add screenshots.
+Status: the audit service sends real LEEF 2.0 events. They were received by our own **simulator**, not by an IBM QRadar server. QRadar Community Edition 7.5 needs at least 24 GB of memory and 250 GB of disk (IBM QRadar 101 page), more than the project laptop has.
+
+## Run the simulator
+PowerShell, from the project folder:
+```
+$env:QRADAR_HOST = "siem"
+docker compose --profile siem up -d
+python scripts/live_checks.py
+docker compose logs --no-log-prefix siem | Select-String OFFENSE
+```
+It applies the first four rules below. The Falco rule is not simulated. To connect a real QRadar, change only the address, as described next.
 
 ## Connect
 1. In QRadar: Admin > Log Sources > Add. Type **Universal LEEF**, protocol **Syslog**, identifier `portal`.
@@ -18,7 +28,7 @@ Status: the log format and sender are built and unit tested. The rules below hav
 |---|---|---|---|
 | Portal: guessing | 10 events with `action=denied` from the same source IP in 5 minutes | Offense, severity 7 | T1110 |
 | Portal: record probing | 5 `access` events with `action=denied` from the same username in 5 minutes | Offense, severity 6 | T1190 |
-| Portal: AI alert | `sev` is 8 or higher | Offense, severity 8 | T1078 |
+| Portal: high severity event | `sev` is 8 or higher | Offense, severity 8 | T1078 |
 | Portal: login then mass change | `login`, then more than 10 `grade_change` by the same username in 10 minutes | Offense, severity 9 | T1565 |
 | Falco: shell in container | Falco rule name is "Shell in portal namespace" | Offense, severity 9 | T1609 |
 

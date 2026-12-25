@@ -1,6 +1,7 @@
 # Start:            docker compose up -d --build
 # With monitoring:  docker compose --profile monitoring up -d
 # Memory lab:       docker compose --profile lab up -d --build binlab
+# SIEM simulator:   see monitor/qradar/README.md
 name: secure-student-portal
 
 x-hardening: &hardening
@@ -208,6 +209,20 @@ services:
     ports: ["127.0.0.1:5001:5001"]
     networks: [lab]
     mem_limit: 128m
+    pids_limit: 50
+
+  # ---- profile: siem ----
+  # Stands in for QRadar. Internal network only, no published port.
+  siem:
+    <<: *hardening
+    profiles: [siem]
+    image: student-portal:1.0.0
+    entrypoint: ["python", "-u", "/siem/siem_sim.py"]
+    command: []
+    volumes: ["./monitor/qradar/simulator:/siem:ro"]
+    healthcheck: {disable: true}
+    networks: [backend]
+    mem_limit: 64m
     pids_limit: 50
 
   # ---- profile: monitoring ----
