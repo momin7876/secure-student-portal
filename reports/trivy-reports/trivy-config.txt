@@ -1,0 +1,169 @@
+
+Report Summary
+
+┌───────────────────────────────────────────┬────────────┬───────────────────┐
+│                  Target                   │    Type    │ Misconfigurations │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ docker/audit.Dockerfile                   │ dockerfile │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ docker/binlab.Dockerfile                  │ dockerfile │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ docker/portal.Dockerfile                  │ dockerfile │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ iac/01-platform                           │ terraform  │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ iac/02-vault                              │ terraform  │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/chart/templates/audit.yaml            │    helm    │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/chart/templates/config.yaml           │    helm    │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/chart/templates/kafka-init.yaml       │    helm    │         1         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/chart/templates/kafka.yaml            │    helm    │         1         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/chart/templates/keycloak.yaml         │    helm    │         1         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/chart/templates/network-policies.yaml │    helm    │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/chart/templates/portal.yaml           │    helm    │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/chart/templates/postgres.yaml         │    helm    │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/chart/templates/redis.yaml            │    helm    │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/policies/policies.yaml                │ kubernetes │         0         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/tests/bad-pod.yaml                    │ kubernetes │         3         │
+├───────────────────────────────────────────┼────────────┼───────────────────┤
+│ k8s/tests/runtimeclass-gvisor.yaml        │ kubernetes │         0         │
+└───────────────────────────────────────────┴────────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+k8s/chart/templates/kafka-init.yaml (helm)
+==========================================
+Tests: 22 (SUCCESSES: 21, FAILURES: 1)
+Failures: 1 (HIGH: 1, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'kafka-init' of Job 'kafka-init-1' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ k8s/chart/templates/kafka-init.yaml:25-40
+────────────────────────────────────────
+  25 ┌         - name: kafka-init
+  26 │           image: apache/kafka:3.9.0
+  27 │           command: [bash, /config/kafka-init.sh]
+  28 │           securityContext:
+  29 │             allowPrivilegeEscalation: false
+  30 │             readOnlyRootFilesystem: false
+  31 │             capabilities: {drop: [ALL]}
+  32 │           env:
+  33 └             - {name: KAFKA_HEAP_OPTS, value: -Xmx128m}
+  ..   
+────────────────────────────────────────
+
+
+
+k8s/chart/templates/kafka.yaml (helm)
+=====================================
+Tests: 23 (SUCCESSES: 22, FAILURES: 1)
+Failures: 1 (HIGH: 1, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'kafka' of Deployment 'kafka' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ k8s/chart/templates/kafka.yaml:26-45
+────────────────────────────────────────
+  26 ┌         - name: kafka
+  27 │           image: apache/kafka:3.9.0
+  28 │           imagePullPolicy: IfNotPresent
+  29 │           command: [bash, /config/kafka-start.sh]
+  30 │           securityContext:
+  31 │             allowPrivilegeEscalation: false
+  32 │             readOnlyRootFilesystem: false
+  33 │             capabilities: {drop: [ALL]}
+  34 └           env:
+  ..   
+────────────────────────────────────────
+
+
+
+k8s/chart/templates/keycloak.yaml (helm)
+========================================
+Tests: 23 (SUCCESSES: 22, FAILURES: 1)
+Failures: 1 (HIGH: 1, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'keycloak' of Deployment 'keycloak' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ k8s/chart/templates/keycloak.yaml:26-57
+────────────────────────────────────────
+  26 ┌         - name: keycloak
+  27 │           image: quay.io/keycloak/keycloak:26.0.7
+  28 │           imagePullPolicy: IfNotPresent
+  29 │           args: [start, --import-realm]
+  30 │           securityContext:
+  31 │             allowPrivilegeEscalation: false
+  32 │             readOnlyRootFilesystem: false
+  33 │             capabilities: {drop: [ALL]}
+  34 └           env:
+  ..   
+────────────────────────────────────────
+
+
+
+k8s/tests/bad-pod.yaml (kubernetes)
+===================================
+Tests: 22 (SUCCESSES: 19, FAILURES: 3)
+Failures: 3 (HIGH: 3, CRITICAL: 0)
+
+KSV-0014 (HIGH): Container 'web' of Pod 'bad-pod' should set 'securityContext.readOnlyRootFilesystem' to true
+════════════════════════════════════════
+An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.
+
+See https://avd.aquasec.com/misconfig/ksv-0014
+────────────────────────────────────────
+ k8s/tests/bad-pod.yaml:7
+────────────────────────────────────────
+   7 [     - {name: web, image: "nginx:latest", securityContext: {privileged: true, runAsUser: 0}}
+────────────────────────────────────────
+
+
+KSV-0017 (HIGH): Container 'web' of Pod 'bad-pod' should set 'securityContext.privileged' to false
+════════════════════════════════════════
+Privileged containers share namespaces with the host system and do not offer any security. They should be used exclusively for system containers that require high privileges.
+
+See https://avd.aquasec.com/misconfig/ksv-0017
+────────────────────────────────────────
+ k8s/tests/bad-pod.yaml:7
+────────────────────────────────────────
+   7 [     - {name: web, image: "nginx:latest", securityContext: {privileged: true, runAsUser: 0}}
+────────────────────────────────────────
+
+
+KSV-0118 (HIGH): pod bad-pod in policy-demo namespace is using the default security context, which allows root privileges
+════════════════════════════════════════
+Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.
+
+See https://avd.aquasec.com/misconfig/ksv-0118
+────────────────────────────────────────
+ k8s/tests/bad-pod.yaml:5-7
+────────────────────────────────────────
+   5 ┌ spec:
+   6 │   containers:
+   7 └     - {name: web, image: "nginx:latest", securityContext: {privileged: true, runAsUser: 0}}
+────────────────────────────────────────
+
+

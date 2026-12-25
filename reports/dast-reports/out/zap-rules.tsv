@@ -1,0 +1,7 @@
+10020	FAIL	(Anti-clickjacking header missing)
+10021	FAIL	(X-Content-Type-Options missing)
+10035	FAIL	(HSTS missing)
+10038	FAIL	(Content Security Policy missing)
+10010	FAIL	(Cookie without HttpOnly)
+10011	FAIL	(Cookie without Secure)
+40012	FAIL	(Reflected XSS)
